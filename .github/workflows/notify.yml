@@ -1,0 +1,37 @@
+name: התראה על ניגון חדש
+on:
+  push:
+    branches: [main]
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: שליחת התראה
+        env:
+          FIREBASE_KEY: ${{ secrets.FIREBASE_KEY }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          pip install -q google-auth requests
+          python3 - <<'PY'
+          import os, json, re, subprocess, requests
+          from google.oauth2 import service_account
+          from google.auth.transport.requests import Request
+          b = os.environ.get('BEFORE', '')
+          rng = f"{b}..HEAD" if b and set(b) != {'0'} else "HEAD~1..HEAD"
+          out = subprocess.run(['git', '-c', 'core.quotepath=off', 'diff', '--name-only', '--diff-filter=A', rng], capture_output=True, text=True).stdout.splitlines()
+          new = [p for p in out if re.search(r'\.(mp3|m4a|aac|ogg|oga|opus|webm|wav)$', p, re.I)]
+          if not new:
+              print('no new niggun'); raise SystemExit
+          names = [re.sub(r'^\d+[\s._-]+', '', os.path.splitext(os.path.basename(p))[0]).replace('_', ' ').strip() for p in new]
+          info = json.loads(os.environ['FIREBASE_KEY'])
+          cred = service_account.Credentials.from_service_account_info(info, scopes=['https://www.googleapis.com/auth/firebase.messaging'])
+          cred.refresh(Request())
+          title = '🎵 ניגון חדש: ' + names[0] if len(names) == 1 else f'🎵 {len(names)} ניגונים חדשים'
+          body = 'לחצו להאזנה' if len(names) == 1 else ', '.join(names[:5])
+          msg = {'message': {'topic': 'all', 'notification': {'title': title, 'body': body}, 'data': {'niggun': names[0]}, 'android': {'notification': {'channel_id': 'new_niggun'}}}}
+          r = requests.post(f"https://fcm.googleapis.com/v1/projects/{info['project_id']}/messages:send", headers={'Authorization': 'Bearer ' + cred.token}, json=msg)
+          print(r.status_code, r.text); r.raise_for_status()
+          PY
