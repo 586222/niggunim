@@ -29,7 +29,7 @@ jobs:
           if not new:
               print('no new niggun'); raise SystemExit
           names = [re.sub(r'^\d+[\s._-]+', '', os.path.splitext(os.path.basename(p))[0]).replace('_', ' ').strip() for p in new]
-          info = json.loads(os.environ['FIREBASE_KEY'])
+          info = json.loads(os.environ['FIREBASE_KEY'], strict=False)
           cred = service_account.Credentials.from_service_account_info(info, scopes=['https://www.googleapis.com/auth/firebase.messaging'])
           cred.refresh(Request())
           title = '🎵 ניגון חדש: ' + names[0] if len(names) == 1 else f'🎵 {len(names)} ניגונים חדשים'
