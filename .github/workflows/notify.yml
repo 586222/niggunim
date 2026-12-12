@@ -30,7 +30,9 @@ jobs:
           custom = None
           if 'notify.txt' in changed and os.path.exists('notify.txt'):
               lines = [l.strip() for l in open('notify.txt', encoding='utf-8').read().splitlines() if l.strip()]
-              if lines: custom = (lines[0], ' '.join(lines[1:]))
+              play = next((l.split(':', 1)[1].strip() for l in lines if l.startswith('niggun:')), '')
+              lines = [l for l in lines if not l.startswith('niggun:')]
+              if lines: custom = (lines[0], ' '.join(lines[1:]), play)
           if not new and not custom:
               print('nothing to send'); raise SystemExit
           info = json.loads(os.environ['FIREBASE_KEY'], strict=False)
@@ -40,7 +42,7 @@ jobs:
               r = requests.post(f"https://fcm.googleapis.com/v1/projects/{info['project_id']}/messages:send", headers={'Authorization': 'Bearer ' + cred.token}, json=msg)
               print(r.status_code, r.text); r.raise_for_status()
           if custom:
-              send({'message': {'topic': 'all', 'notification': {'title': custom[0], 'body': custom[1]}, 'data': {'url': 'https://play.google.com/store/apps/details?id=com.yedidiroi.niggunim'}, 'android': {'notification': {'channel_id': 'new_niggun'}}}})
+              send({'message': {'topic': 'all', 'notification': {'title': custom[0], 'body': custom[1]}, 'data': ({'niggun': custom[2]} if custom[2] else {'url': 'https://play.google.com/store/apps/details?id=com.yedidiroi.niggunim'}), 'android': {'notification': {'channel_id': 'new_niggun'}}}})
           if not new:
               raise SystemExit
           names = [re.sub(r'^\d+[\s._-]+', '', os.path.splitext(os.path.basename(p))[0]).replace('_', ' ').strip() for p in new]
